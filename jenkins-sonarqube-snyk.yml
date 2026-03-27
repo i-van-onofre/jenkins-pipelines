@@ -1,0 +1,69 @@
+services:
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    container_name: jenkins
+    restart: unless-stopped
+    user: root
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    environment:
+      - JAVA_OPTS=-Djava.awt.headless=true
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - sonarqube
+      - snyk
+    networks:
+      - ci-network
+
+  sonarqube:
+    image: sonarqube:9.9.4-community
+    container_name: sonarqube
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      - SONAR_JDBC_URL=jdbc:postgresql://postgres:5432/sonar
+      - SONAR_JDBC_USERNAME=sonar
+      - SONAR_JDBC_PASSWORD=sonar
+      - SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+    networks:
+      - ci-network
+
+  postgres:
+    image: postgres:14
+    container_name: sonar-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=sonar
+      - POSTGRES_PASSWORD=sonar
+      - POSTGRES_DB=sonar
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ci-network
+  snyk:
+    image: snyk/snyk:alpine
+    container_name: snyk
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      - SNYK_TOKEN=7cc3a50b-f058-4f52-abf9-7ce23c13b5ab
+    networks:
+      - ci-network
+
+volumes:
+  jenkins_home:
+  sonarqube_data:
+  sonarqube_extensions:
+  postgres_data:
+
+networks:
+  ci-network:
+    driver: bridge
